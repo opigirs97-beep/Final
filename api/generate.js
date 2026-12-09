@@ -12,16 +12,29 @@ const prompts = {
 }
 const clip = s => String(s == null ? '' : s).slice(0, 500)
 
+// Credit guard: when the provider says credits/quota are used up, tools pause for COOLDOWN_MS.
+// After the cooldown the next request tries again, so tools resume by themselves once credits return.
+// (State lives in the running function instance, so it is best-effort rather than global.)
+let pausedUntil = 0
+const COOLDOWN_MS = 10 * 60 * 1000
+const outOfCredits = (status, d) => {
+  if (status === 402) return true
+  if (![400, 403, 429].includes(status)) return false
+  return /quota|credit|billing|insufficient|balance|neurons|allocation|exceeded/i.test(JSON.stringify(d).slice(0, 1000))
+}
+const pausedReply = res => res.status(503).json({ code: 'paused', error: 'Our free AI credits have run out for now. Tools switch back on automatically when credits return.' })
+
 module.exports = async function handler(req, res) {
   const key = (process.env.AI_API_KEY || '').trim()
   const provider = (process.env.AI_PROVIDER || 'anthropic').trim().toLowerCase()
   const model = (process.env.AI_MODEL || '').trim()
   const account = (process.env.CF_ACCOUNT_ID || '').trim()
-  if (req.method === 'GET') return res.status(200).json({ configured: !!key && (provider !== 'cloudflare' || !!account) })
+  if (req.method === 'GET') return res.status(200).json({ configured: !!key && (provider !== 'cloudflare' || !!account), paused: Date.now() < pausedUntil })
   if (!key) return res.status(503).json({ error: 'AI is not configured on the server yet.' })
   const body = req.body || {}
   const build = prompts[body.slug]
   if (req.method !== 'POST' || !build) return res.status(400).json({ error: 'Unknown tool.' })
+  if (Date.now() < pausedUntil) return pausedReply(res)
   const v = {}
   const values = body.values || {}
   for (const k of Object.keys(values).slice(0, 10)) v[k] = clip(values[k])
@@ -42,6 +55,7 @@ module.exports = async function handler(req, res) {
     const d = await r.json().catch(() => ({}))
     if (!r.ok) {
       console.error('AI provider error', provider, r.status, JSON.stringify(d).slice(0, 300))
+      if (outOfCredits(r.status, d)) { pausedUntil = Date.now() + COOLDOWN_MS; return pausedReply(res) }
       return res.status(502).json({ error: 'The AI provider returned an error. Check your key, account ID, model and quota.' })
     }
     const text = (d.result && d.result.response) || (d.content && d.content[0] && d.content[0].text) || (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts && d.candidates[0].content.parts[0] && d.candidates[0].content.parts[0].text) || ''
