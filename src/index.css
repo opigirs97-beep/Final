@@ -1,18 +1,18 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&display=swap');
 @tailwind base;@tailwind components;@tailwind utilities;
 @layer base{body{@apply bg-bg text-ink font-sans antialiased}:focus-visible{@apply outline outline-2 outline-offset-2 outline-indigo-500}}
 @layer components{
-.card{@apply rounded-2xl border border-white/10 bg-white/[.04] backdrop-blur}
+.card{@apply rounded-2xl border border-slate-200/70 bg-white shadow-[0_1px_2px_rgba(23,32,51,.04),0_12px_28px_-16px_rgba(23,32,51,.12)]}
 .btn{@apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50}
 .btn-primary{@apply btn bg-indigo-500 text-white hover:bg-indigo-600}
-.btn-ghost{@apply btn border border-white/15 bg-white/5 hover:bg-white/10}
-.input{@apply w-full rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/30}}
+.btn-ghost{@apply btn border border-slate-200 bg-white hover:bg-slate-50}
+.input{@apply w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-100}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-
-select option{background:#0b1020}
-.text-slate-500{color:#93a0b8}.text-slate-600{color:#b6c0d4}
-.cinema{background:radial-gradient(70% 40% at 50% 10%,#1b2450,transparent),radial-gradient(50% 30% at 85% 60%,#3a2c12,transparent),#05070d}
-.title3d{font-family:Unbounded,Inter,sans-serif;font-weight:800;font-size:clamp(1.9rem,9vw,9rem);line-height:1.1;color:#f4ead2;text-shadow:0 1px 0 #c9a45c,0 2px 0 #b08a45,0 3px 0 #93713a,0 4px 0 #765a2e,0 5px 0 #5c4623,0 24px 50px #000,0 0 60px rgba(232,183,90,.35)}
-.glass{border-radius:1.5rem;border:1px solid rgba(255,255,255,.16);background:linear-gradient(145deg,rgba(255,255,255,.13),rgba(255,255,255,.03));backdrop-filter:blur(16px);padding:1.75rem;box-shadow:0 30px 70px -20px #000;transition:transform .4s,border-color .4s}
-.glass:hover{transform:perspective(900px) rotateX(4deg) translateY(-6px);border-color:rgba(232,183,90,.6)}
-.cta{display:inline-block;border-radius:999px;background:linear-gradient(100deg,#f6d58e,#e8b75a);color:#171103;font-weight:700;padding:.85rem 1.75rem;box-shadow:0 0 35px rgba(232,183,90,.4);transition:transform .2s}
-.cta:hover{transform:scale(1.05)}
+.cinema{background:radial-gradient(circle,#b7cbf7 1px,transparent 1.6px) 0 0/16px 16px,linear-gradient(#d3e2ff,#f5f8ff 50%,#d9e6ff 90%,#f8fafc);font-family:'Plus Jakarta Sans',Inter,sans-serif}
+.headline{font-weight:600;font-size:clamp(2.8rem,9vw,5.5rem);line-height:1.05;letter-spacing:-.035em;color:#1f2430}
+.headline span{display:block;text-align:right;font-size:.6em;color:#2563eb}
+.glass{border-radius:1.25rem;border:1px solid #fff;background:rgba(255,255,255,.68);backdrop-filter:blur(16px);box-shadow:0 24px 50px -22px rgba(37,99,235,.45);transition:transform .4s}
+.glass:hover{transform:perspective(900px) rotateX(5deg) translateY(-6px)}
+.cta{display:inline-flex;align-items:center;gap:1rem;border-radius:.8rem;background:#2563eb;color:#fff;font-weight:600;font-size:.9rem;padding:.35rem .35rem .35rem 1rem;box-shadow:0 14px 28px -10px #2563eb}
+.cta span{display:grid;place-items:center;width:2.6rem;height:2rem;border-radius:.55rem;background:#fff;color:#2563eb;transition:transform .2s}
+.cta:hover span{transform:translateX(3px)}

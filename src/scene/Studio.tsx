@@ -1,88 +1,76 @@
-import { useMemo, useRef, type MutableRefObject, type ReactNode } from 'react'
+import { useMemo, useRef, type MutableRefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Environment, Float, Lightformer, Sparkles } from '@react-three/drei'
+import { Environment, Html, Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
 
-type V = [number, number, number]
-// [kind, geometry args, position, rotation, glows]
-type Part = [string, number[], V, V?, boolean?]
-const Z: V = [0, 0, 0]
-const bar = (w: number, y: number, x = 0, glow = false): Part => ['box', [w, .22, .2], [x, y, .15], Z, glow]
-// One sculpture per tool, in the order of tools.ts
-const shapes: Part[][] = [
-  [bar(2.8, .7, 0, true), bar(2.2, .15, -.3), bar(2.5, -.4, -.15), bar(1.6, -.95, -.6)],
-  [['box', [2.1, 2.7, .12], Z], bar(1.3, .8, -.15, true), bar(1.5, .25), bar(1.5, -.25), bar(1, -.75, -.25)],
-  [['oct', [.85], [-.6, .4, 0], Z, true], ['oct', [.6], [.8, -.2, .4]], ['oct', [.4], [.1, -1, -.3], Z, true]],
-  [...[-.5, .5].map((x): Part => ['box', [.3, 2.6, .3], [x, 0, 0], [0, 0, -.2], true]), ...[-.45, .45].map((y): Part => ['box', [2.4, .3, .3], [0, y, 0]])],
-  [['box', [3.2, 1.8, .15], Z], ['cone', [.55, .8, 3], [.1, 0, .4], [0, 0, -Math.PI / 2], true]],
-  [['box', [2.6, 1.6, .3], [0, -.3, 0]], ['box', [2.6, .4, .32], [-.08, .9, 0], [0, 0, .2], true], bar(1.8, -.3, 0, true)],
-  [['box', [2.4, 2.4, .4], Z], ['torus', [.65, .14, 12, 48], [0, 0, .3], Z, true], ['sphere', [.14, 16, 16], [.75, .75, .3], Z, true]],
-  [['sphere', [1, 32, 32], [0, .35, 0], Z, true], ['cyl', [.45, .4, .7, 24], [0, -.85, 0]], ['torus', [1.5, .05, 8, 64], [0, .35, 0], [1.2, 0, 0]]],
-]
-const GAP = 10
-const tones = ['#e8b75a', '#cfd8ea', '#4f7cff']
-const tone = (i: number) => tones[Math.floor(i / 3) % 3]
+const pairs = [['#1d5fe8', '#7c6cf5'], ['#6a4fe0', '#9cc4ff'], ['#f47fa0', '#ffc4ad'], ['#2f80f6', '#b5dcff']]
+const pins: [string, [number, number, number]][] = [['Ideas', [-1.8, 1.5, 1]], ['Script', [0, 2.15, 0]], ['Titles', [1.8, 1.35, 1]], ['Captions', [-.2, .55, 2.6]]]
 
-function Mesh({ part: [k, a, p, r, glow], color }: { part: Part; color: string }) {
-  const g = a as any
-  return (
-    <mesh position={p} rotation={r}>
-      {k === 'box' ? <boxGeometry args={g} /> : k === 'sphere' ? <sphereGeometry args={g} /> : k === 'torus' ? <torusGeometry args={g} />
-        : k === 'cone' ? <coneGeometry args={g} /> : k === 'cyl' ? <cylinderGeometry args={g} /> : <octahedronGeometry args={g} />}
-      <meshStandardMaterial color={glow ? color : '#9aa6c0'} emissive={glow ? color : '#000'} emissiveIntensity={glow ? .55 : 0} metalness={.85} roughness={.22} />
-    </mesh>
-  )
+// One wavy ribbon per tool: an open cylinder, rippled and colored along its angle
+function ribbon(i: number) {
+  const r = 2.6 - i * .23
+  const g = new THREE.CylinderGeometry(r * 1.05, r * .9, .8, 128, 6, true)
+  const p = g.attributes.position, colors = new Float32Array(p.count * 3)
+  const [a, b] = pairs[i % 4].map(c => new THREE.Color(c)), c = new THREE.Color()
+  for (let v = 0; v < p.count; v++) {
+    const x = p.getX(v), y = p.getY(v), z = p.getZ(v), t = Math.atan2(x, z)
+    const w = 1 + .09 * Math.sin(3 * t + i * 1.7)
+    p.setXYZ(v, x * w, y + .22 * Math.sin(2 * t + i * 2.3), z * w)
+    c.copy(a).lerp(b, .5 + .5 * Math.sin(t + i + y * 2)).toArray(colors, v * 3)
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  g.computeVertexNormals()
+  return g
 }
 
-function Spin({ children, speed = .35 }: { children: ReactNode; speed?: number }) {
-  const ref = useRef<THREE.Group>(null)
-  useFrame(({ clock }) => { if (ref.current) ref.current.rotation.y = Math.sin(clock.elapsedTime * speed) * .6 })
-  return <group ref={ref}>{children}</group>
-}
-
-function World({ scroll, low }: { scroll: MutableRefObject<number>; low: boolean }) {
+function World({ scroll }: { scroll: MutableRefObject<number> }) {
   const portrait = useThree(s => s.size.width < s.size.height)
-  const light = useRef<THREE.PointLight>(null)
-  const colors = useMemo(() => tones.map(c => new THREE.Color(c)), [])
-  useFrame(({ camera, pointer }, dt) => {
-    const s = scroll.current * shapes.length
+  const stack = useRef<THREE.Group>(null)
+  const rings = useRef<(THREE.Mesh | null)[]>([])
+  const labels = useRef<(HTMLDivElement | null)[]>([])
+  const geos = useMemo(() => Array.from({ length: 8 }, (_, i) => ribbon(i)), [])
+  useFrame(({ clock, pointer }, dt) => {
+    const g = stack.current
+    if (!g) return
+    const s = scroll.current * 8, tool = Math.min(s, 1), a = Math.round(s) - 1
     const k = 1 - Math.exp(-Math.min(dt, .1) * 4)
-    camera.position.z += (8 - s * GAP - camera.position.z) * k
-    camera.position.x += (pointer.x * .4 - camera.position.x) * k
-    camera.position.y += (pointer.y * .25 - camera.position.y) * k
-    camera.rotation.z = Math.sin(s * Math.PI) * .025
-    const t = Math.min(s / 3, 1.999), i = Math.floor(t)
-    light.current?.color.copy(colors[i]).lerp(colors[i + 1], t - i)
-    light.current?.position.set(0, 2, camera.position.z - 5)
+    const to = (from: number, target: number) => from + (target - from) * k
+    g.position.x = to(g.position.x, portrait || a < 0 ? 0 : a % 2 ? -2.5 : 2.5)
+    g.position.y = to(g.position.y, portrait ? -.55 + tool * 1.3 : -1.45 + tool * .8)
+    g.scale.setScalar(to(g.scale.x, portrait ? .55 : 1 - tool * .2))
+    g.rotation.x = to(g.rotation.x, .3 + pointer.y * -.08)
+    g.rotation.z = to(g.rotation.z, pointer.x * -.05)
+    rings.current.forEach((m, i) => {
+      if (!m) return
+      m.position.y = to(m.position.y, i * (.2 + tool * .1) - .8 + (i === a ? .55 : 0))
+      m.scale.setScalar(to(m.scale.x, i === a ? 1.14 : 1))
+      m.rotation.y = clock.elapsedTime * (i % 2 ? .12 : -.1) + s * (.6 + i * .09)
+    })
+    labels.current.forEach(el => { if (el) el.style.opacity = s < .3 ? '1' : '0' })
   })
   return (
     <>
-      <color attach="background" args={['#05070d']} />
-      <fog attach="fog" args={['#05070d', 9, 30]} />
-      <ambientLight intensity={.25} />
-      <pointLight ref={light} intensity={60} distance={25} />
+      <ambientLight intensity={.9} />
+      <directionalLight position={[3, 6, 5]} intensity={1.4} />
       <Environment resolution={64}>
-        <Lightformer position={[0, 4, 2]} scale={[8, 2, 1]} intensity={2} />
-        <Lightformer position={[-5, 0, 2]} scale={4} color="#4f7cff" intensity={2} />
-        <Lightformer position={[5, -1, 2]} scale={4} color="#e8b75a" intensity={2} />
+        <Lightformer position={[0, 4, 3]} scale={[8, 3, 1]} intensity={1.5} />
+        <Lightformer position={[-5, 0, 2]} scale={4} color="#9db8ff" />
       </Environment>
-      {Array.from({ length: shapes.length + 1 }, (_, i) => (
-        <mesh key={i} position={[0, 0, -i * GAP - 4]} rotation={[0, 0, i * .4]}>
-          <torusGeometry args={[6.5, .025, 6, low ? 6 : 8]} />
-          <meshBasicMaterial color={tone(i)} toneMapped={false} />
-        </mesh>
-      ))}
-      {[[-6, 2.5, -2], [6, -2, -3], [-4, -3, 0], [4.5, 3, -1], [0, 4, -6]].map((p, i) => (
-        <Float key={i} speed={1.5} rotationIntensity={1.5} position={p as V}>
-          <Mesh color={tones[i % 3]} part={[i % 2 ? 'oct' : 'torus', i % 2 ? [.7] : [.6, .16, 12, 40], Z, Z, i > 2]} />
-        </Float>
-      ))}
-      {shapes.map((parts, i) => (
-        <group key={i} position={[portrait ? 0 : i % 2 ? -2.8 : 2.8, portrait ? 1.3 : 0, -(i + 1) * GAP]} scale={portrait ? .65 : 1}>
-          <Float speed={2} floatIntensity={.6}><Spin speed={.3 + i * .02}>{parts.map((p, j) => <Mesh key={j} part={p} color={tone(i)} />)}</Spin></Float>
-        </group>
-      ))}
-      {[0, 1, 2, 3].map(i => <Sparkles key={i} count={low ? 25 : 90} scale={[14, 9, 24]} position={[0, 0, -i * 24]} size={3} speed={.3} color={tones[i % 3]} />)}
+      <group ref={stack} position={[0, -1.4, 0]}>
+        {geos.map((geo, i) => (
+          <mesh key={i} ref={m => { rings.current[i] = m }} geometry={geo}>
+            <meshPhysicalMaterial vertexColors side={THREE.DoubleSide} roughness={.28} metalness={.1} clearcoat={1} />
+          </mesh>
+        ))}
+        {pins.map(([text, pos], i) => (
+          <Html key={text} position={pos} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
+            <div ref={el => { labels.current[i] = el }} className="flex flex-col items-center transition-opacity">
+              <span className="whitespace-nowrap rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-blue-700 shadow">{text}</span>
+              <i className="h-7 w-px bg-white" /><i className="h-2 w-2 rounded-full bg-white shadow-[0_0_10px_#fff]" />
+            </div>
+          </Html>
+        ))}
+      </group>
     </>
   )
 }
@@ -90,9 +78,9 @@ function World({ scroll, low }: { scroll: MutableRefObject<number>; low: boolean
 export default function Studio({ scroll, active }: { scroll: MutableRefObject<number>; active: boolean }) {
   const low = useMemo(() => window.innerWidth < 768 || (navigator.hardwareConcurrency || 8) <= 4, [])
   return (
-    <Canvas aria-hidden frameloop={active ? 'always' : 'never'} dpr={low ? 1 : [1, 1.5]} camera={{ position: [0, 0, 8], fov: 50 }}
-      gl={{ antialias: !low, powerPreference: 'high-performance' }} eventSource={document.body} eventPrefix="client">
-      <World scroll={scroll} low={low} />
+    <Canvas aria-hidden flat frameloop={active ? 'always' : 'never'} dpr={low ? 1 : [1, 1.5]} camera={{ position: [0, 0, 9], fov: 40 }}
+      gl={{ antialias: true }} eventSource={document.body} eventPrefix="client">
+      <World scroll={scroll} />
     </Canvas>
   )
 }
