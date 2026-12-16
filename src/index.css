@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&display=swap');
 @tailwind base;@tailwind components;@tailwind utilities;
 @layer base{body{@apply bg-bg text-ink font-sans antialiased}:focus-visible{@apply outline outline-2 outline-offset-2 outline-indigo-500}}
 @layer components{
@@ -7,3 +8,16 @@
 .btn-ghost{@apply btn border border-slate-200 bg-white hover:bg-slate-50}
 .input{@apply w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-100}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.cinema{background:linear-gradient(#d9e6ff,#f5f8ff 70%,#f8fafc);font-family:'Plus Jakarta Sans',Inter,sans-serif}
+.headline{font-weight:600;font-size:clamp(2.8rem,9vw,5rem);line-height:1.05;letter-spacing:-.035em;color:#1f2430}
+.headline span{display:block;font-size:.55em;color:#2563eb}
+.cta{display:inline-flex;align-items:center;gap:1rem;border-radius:.8rem;background:#2563eb;color:#fff;font-weight:600;font-size:.9rem;padding:.35rem .35rem .35rem 1rem}
+.cta>span{display:grid;place-items:center;width:2.6rem;height:2rem;border-radius:.55rem;background:#fff;color:#2563eb}
+.deck{display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem;width:min(21rem,80vw);margin:2rem auto;transform:perspective(900px) rotateX(46deg) rotateZ(-18deg);transform-style:preserve-3d}
+.tile{aspect-ratio:1;display:grid;place-items:center;border-radius:1rem;background:#fff;color:#2563eb;box-shadow:0 6px 0 #a9c0f5,0 18px 22px -10px rgba(37,99,235,.5);animation:bob 4s ease-in-out infinite}
+.tile:nth-child(3n+2){background:#2563eb;color:#fff;box-shadow:0 6px 0 #17429f,0 18px 22px -10px rgba(37,99,235,.5)}
+.rise{animation:rise .5s ease-out both}
+@keyframes bob{50%{transform:translateZ(26px)}}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+@keyframes flip{from{opacity:.3;transform:perspective(800px) rotateX(25deg) translateY(24px)}}
+@supports (animation-timeline:view()){#tools .grid>*{animation:flip linear both;animation-timeline:view();animation-range:entry 0% entry 70%}}
