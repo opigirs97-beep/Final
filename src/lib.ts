@@ -11,5 +11,6 @@ export function useSEO(title: string, desc: string) {
     let m = document.querySelector('meta[name="description"]')
     if (!m) { m = document.createElement('meta'); m.setAttribute('name', 'description'); document.head.appendChild(m) }
     m.setAttribute('content', desc)
+    document.querySelector('link[rel="canonical"]')?.setAttribute('href', 'https://final-phi-lilac.vercel.app' + location.pathname)
   }, [title, desc])
 }
